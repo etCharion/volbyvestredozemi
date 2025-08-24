@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulátor voleb do parlamentu Středozemě</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f5f5dc; /* Light parchment/tan color */
+            color: #334155; /* Dark gray for text */
+        }
+        .container {
+            max-width: 90%;
+            margin: 2rem auto;
+            padding: 1.5rem;
+            background-color: #ffffff; /* White container for content */
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: 1px solid #d4b886; /* Subtle gold/brown border */
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .scrollable-table {
+            overflow-x: auto;
+        }
+        .collapsible-header {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 1rem;
+        }
+        .collapsible-header:hover {
+            opacity: 0.9;
+        }
+        .arrow-icon {
+            transition: transform 0.3s ease;
+        }
+        .arrow-icon.rotated {
+            transform: rotate(-90deg);
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .slider-value {
+            min-width: 2rem;
+            text-align: right;
+            font-weight: bold;
+            color: #334155;
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="container">
+        <h1 class="text-3xl font-bold text-center text-emerald-800 mb-6">Simulátor voleb do parlamentu Středozemě</h1>
+
+        <!-- Party and Region Configuration -->
+        <div class="mb-8 p-6 bg-amber-50 rounded-lg shadow-inner border border-amber-100">
+            <div class="collapsible-header" onclick="window.toggleSection('partyConfigContent', 'partyConfigArrow')">
+                <h2 class="text-2xl font-semibold text-amber-800">Konfigurace stran a regionů</h2>
+                <span id="partyConfigArrow" class="arrow-icon text-amber-800 text-3xl">&#9660;</span> <!-- Down arrow -->
+            </div>
+            <div id="partyConfigContent" class="transition-all duration-300 ease-in-out overflow-hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div class="slider-container">
+                        <label for="numParties" class="block text-gray-700 font-medium mb-2">Počet stran:</label>
+                        <input type="range" id="numParties" value="3" min="1" max="20" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer focus:outline-none focus:ring-amber-500 focus:border-amber-500 transition duration-200" oninput="document.getElementById('numPartiesValue').innerText = this.value; window.generatePartyInputsAndVotes()">
+                        <span id="numPartiesValue" class="slider-value">3</span>
+                    </div>
+                    <div class="slider-container">
+                        <label for="numRegions" class="block text-gray-700 font-medium mb-2">Počet regionů (pro zadání hlasů):</label>
+                        <input type="range" id="numRegions" value="10" min="1" max="200" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer focus:outline-none focus:ring-amber-500 focus:border-amber-500 transition duration-200" oninput="document.getElementById('numRegionsValue').innerText = this.value; window.syncSliders(this.id);">
+                        <span id="numRegionsValue" class="slider-value">10</span>
+                    </div>
+                    <div class="slider-container">
+                        <label for="numSeats" class="block text-gray-700 font-medium mb-2">Počet rozdělovaných křesel:</label>
+                        <input type="range" id="numSeats" value="10" min="1" max="200" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer focus:outline-none focus:ring-amber-500 focus:border-amber-500 transition duration-200" oninput="document.getElementById('numSeatsValue').innerText = this.value; window.syncSliders(this.id);">
+                        <span id="numSeatsValue" class="slider-value">10</span>
+                    </div>
+                    <div class="slider-container">
+                        <label for="electionThreshold" class="block text-gray-700 font-medium mb-2">Volební kvórum (%):</label>
+                        <input type="range" id="electionThreshold" value="5" min="0" max="20" step="0.5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer focus:outline-none focus:ring-amber-500 focus:border-amber-500 transition duration-200" oninput="document.getElementById('electionThresholdValue').innerText = this.value + '%'; window.generatePartyInputsAndVotes()">
+                        <span id="electionThresholdValue" class="slider-value">5.0%</span>
+                    </div>
+                </div>
+
+                <div id="partyNames" class="mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Party name inputs will be generated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Vote Input Section -->
+        <div class="mb-8 p-6 bg-emerald-50 rounded-lg shadow-inner border border-emerald-100">
+            <div class="collapsible-header" onclick="window.toggleSection('voteInputContent', 'voteInputArrow')">
+                <h2 class="text-2xl font-semibold text-emerald-700">Zadání hlasů podle regionů</h2>
+                <span id="voteInputArrow" class="arrow-icon text-emerald-700 text-3xl">&#9660;</span> <!-- Down arrow -->
+            </div>
+            <div id="voteInputContent" class="transition-all duration-300 ease-in-out overflow-hidden">
+                <button onclick="window.generatePartyInputsAndVotes(true);" class="mb-4 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 px-4 rounded-md shadow-lg transition duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-opacity-50">
+                    Vyplnit náhodně
+                </button>
+                <div class="scrollable-table">
+                    <div id="voteInputs" class="min-w-max">
+                        <!-- Vote input table will be generated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Calculation Button -->
+        <div class="mb-8 p-6 bg-yellow-50 rounded-lg shadow-inner border border-yellow-100">
+            <p class="text-lg text-gray-700 mb-4">
+                Celkem se rozděluje: <span class="font-bold text-yellow-800" id="displayedTotalSeats">10</span> křesel.
+            </p>
+            <button onclick="window.calculateSeats()" class="bg-yellow-700 hover:bg-yellow-800 text-white font-bold py-3 px-6 rounded-md shadow-lg transition duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:ring-opacity-50">
+                Spočítat křesla (Proporční a Většinový)
+            </button>
+        </div>
+
+        <!-- Results Display -->
+        <div id="results" class="p-6 bg-stone-100 rounded-lg shadow-lg border border-stone-200">
+            <h2 class="text-2xl font-semibold text-stone-800 mb-4">Výsledky rozdělení křesel</h2>
+            <div id="resultsWrapper" class="grid grid-cols-1 md:grid-cols-2 gap-8 text-gray-800">
+                <!-- Proportional Results Column -->
+                <div>
+                    <h3 class="text-xl font-semibold text-stone-700 mb-2">Proporční systém</h3>
+                    <div id="proportionalSeatResults">
+                        <p class="text-center text-gray-600">Zde se zobrazí výsledky proporčního systému.</p>
+                    </div>
+                </div>
+                <!-- Majoritarian Results Column -->
+                <div>
+                    <h3 class="text-xl font-semibold text-stone-700 mb-2">Většinový systém</h3>
+                    <div id="majoritarianSeatResults">
+                        <p class="text-center text-gray-600">Zde se zobrazí výsledky většinového systému.</p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="suggestStrategiesBtn" onclick="window.suggestCampaignStrategies()" class="mt-4 bg-gray-700 hover:bg-gray-900 text-white font-bold py-2 px-4 rounded-md shadow-lg transition duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-opacity-50" style="display: none;">
+                ✨ Navrhnout volební strategie ✨
+            </button>
+            <div id="strategyResults" class="mt-4 p-4 bg-gray-50 rounded-md shadow-inner text-gray-700" style="display: none;">
+                <h3 class="text-xl font-semibold text-gray-800 mb-2">Navržené strategie:</h3>
+                <div id="strategyContent"></div>
+                <div id="strategyLoading" class="text-center mt-4" style="display: none;">
+                    <p class="text-gray-500">Generuji strategie, prosím čekejte...</p>
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mt-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visualization Section -->
+        <div class="mt-8 p-6 bg-green-50 rounded-lg shadow-inner border border-green-100">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-semibold text-green-700">Vizualizace výsledků</h2>
+                <button id="toggleMajoritarianVizBtn" onclick="window.toggleMajoritarianViz()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 px-4 rounded-md shadow-lg transition duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-opacity-50">
+                    Zobrazit křesla jako graf
+                </button>
+            </div>
+            <div id="visualizationWrapper" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Left Column for Proportional -->
+                <div>
+                    <h3 class="text-xl font-semibold text-green-700 mb-2">Proporční systém (Celkové hlasy)</h3>
+                    <div id="proportionalVizContainer" class="p-4 bg-green-100 rounded-md overflow-auto border border-green-200" style="max-height: 500px; width: 100%;">
+                        <p class="text-center text-gray-600">Koláčový graf pro proporční systém.</p>
+                    </div>
+                    <div id="proportionalLegend" class="mt-4 flex flex-wrap justify-center gap-4 text-sm"></div>
+                </div>
+
+                <!-- Right Column for Majoritarian -->
+                <div>
+                    <h3 class="text-xl font-semibold text-green-700 mb-2">Většinový systém (<span id="majoritarianVizTitle">Regionální vítězové</span>)</h3>
+                    <div id="majoritarianVizContainer" class="p-4 bg-green-100 rounded-md overflow-y-auto border border-green-200" style="max-height: 500px; width: 100%;">
+                        <p class="text-center text-gray-600">Mapa pro většinový systém.</p>
+                    </div>
+                    <div id="majoritarianLegend" class="mt-4 flex flex-wrap justify-center gap-4 text-sm"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let NUM_TOTAL_SEATS = 10; // Celkový počet křesel k rozdělení, nyní dynamický
+        const partyColors = [
+            '#4CAF50', // Forest Green (Elves)
+            '#2196F3', // Deep Blue (Men)
+            '#FFC107', // Golden Yellow (Hobbits)
+            '#795548', // Earthy Brown (Dwarves)
+            '#E91E63', // Rich Magenta (Orcs/Dark forces)
+            '#9C27B0', // Deep Purple (Wizards/Mystical)
+            '#00BCD4', // Cyan (Lake-town/Water)
+            '#FF9800', // Orange (Fire/Volcanoes - Mordor)
+            '#607D8B', // Slate Gray (Mountains/Stone)
+            '#F44336'  // Red (Blood/War)
+        ];
+        const UNCOLORED_REGION_COLOR = '#d1d5db'; // Šedá pro nepřidělené regiony nebo ty, které nejsou zvažovány
+
+        const lotrPartyNames = [
+            "Rada Elrondova", "Obnovené království Gondoru", "Hobitská strana Zeleného kraje", // Preferované 3 základní
+            "Trpaslíci z Osamělé hory", "Skřetí legie Mordoru", "Společenstvo Prstenu",
+            "Lesní společenství Temného hvozdu", "Rohirova jízdní armáda", "Páni z Hůrky",
+            "Orlí Letka", "Lothlórienská garda", "Klan Železné pěstě",
+            "Brázdimírští Obchodníci", "Medvědí lid Beornův", "Stráž Pánů z Hůrky",
+            "Pijáci z Rychlých Vod", "Železnoruký Řád", "Stínová Legie Saurona",
+            "Jihovýchodní Aliance", "Haradrimští Válečníci"
+        ];
+
+
+        let currentTooltip = null; // Global variable for tooltip element
+
+        // Globální proměnné pro uložení aktuálních dat stran a hlasů pro vizualizace
+        let currentCalculatedPartyNames = [];
+        let currentCalculatedAllVotes = [];
+        let currentCalculatedSeatDistribution = {}; // Rozdělení křesel pro proporční systém
+        let majoritarianRegionWinners = []; // Uloží vítěze regionů pro mapu většinového systému
+
+        // Globální proměnná pro ukládání síly stran pro aktuální náhodné vyplnění
+        let partyStrengths = []; // true pro silnou, false pro slabou
+
+        // Globální proměnná pro ukládání aktuálního režimu vizualizace většinového systému
+        let majoritarianVizMode = 'map'; // 'map' or 'pie'
+
+
+        /**
+         * Inicializuje aplikaci při načtení stránky.
+         * Generuje počáteční vstupy pro názvy stran a hlasy.
+         */
+        window.onload = function() {
+            // Nastaví počáteční hodnoty pro posuvníky
+            document.getElementById('numPartiesValue').innerText = document.getElementById('numParties').value;
+            // Sync numRegions and numSeats to ensure they start with the same default value
+            document.getElementById('numRegions').value = document.getElementById('numSeats').value;
+            document.getElementById('numRegionsValue').innerText = document.getElementById('numRegions').value;
+            document.getElementById('numSeatsValue').innerText = document.getElementById('numSeats').value;
+            document.getElementById('displayedTotalSeats').innerText = document.getElementById('numSeats').value;
+            document.getElementById('electionThresholdValue').innerText = document.getElementById('electionThreshold').value + '%';
+
+
+            // 1. Vygeneruje vstupní pole pro strany a rovnou vyplní tabulku hlasů
+            window.generatePartyInputsAndVotes();
+
+            // 2. Resetuje vizualizace a legendy (pokud je třeba) a nastaví počáteční viditelnost sekcí
+            window.resetMapAndLegend();
+
+            document.getElementById('partyConfigContent').style.display = 'block'; // Konfigurace stran a regionů je otevřená
+            document.getElementById('partyConfigArrow').classList.remove('rotated');
+
+            document.getElementById('voteInputContent').style.display = 'none'; // Zadání hlasů je sbalené
+            document.getElementById('voteInputArrow').classList.add('rotated');
+        };
+
+        /**
+         * Funkce pro synchronizaci posuvníků 'Počet regionů' a 'Počet rozdělovaných křesel'.
+         * Zajišťuje, že se obě hodnoty vždy rovnají.
+         * @param {string} changedSliderId ID posuvníku, který byl právě změněn.
+         */
+        window.syncSliders = function(changedSliderId) {
+            const numRegionsSlider = document.getElementById('numRegions');
+            const numSeatsSlider = document.getElementById('numSeats');
+
+            const numRegionsValueSpan = document.getElementById('numRegionsValue');
+            const numSeatsValueSpan = document.getElementById('numSeatsValue');
+            const displayedTotalSeatsSpan = document.getElementById('displayedTotalSeats');
+
+            if (changedSliderId === 'numRegions') {
+                numSeatsSlider.value = numRegionsSlider.value;
+            } else if (changedSliderId === 'numSeats') {
+                numRegionsSlider.value = numSeatsSlider.value;
+            }
+
+            numRegionsValueSpan.innerText = numRegionsSlider.value;
+            numSeatsValueSpan.innerText = numSeatsSlider.value;
+            displayedTotalSeatsSpan.innerText = numSeatsSlider.value;
+
+            // Znovu vygeneruje tabulku a rovnou vyplní hlasy
+            window.generatePartyInputsAndVotes();
+        }
+
+        /**
+         * Přepíná viditelnost sekce.
+         * @param {string} contentId ID elementu s obsahem.
+         * @param {string} arrowId ID elementu s ikonou šipky.
+         */
+        window.toggleSection = function(contentId, arrowId) {
+            const contentDiv = document.getElementById(contentId);
+            const arrowIcon = document.getElementById(arrowId);
+
+            if (contentDiv.style.display === 'none') {
+                contentDiv.style.display = 'block';
+                arrowIcon.classList.remove('rotated');
+            } else {
+                contentDiv.style.display = 'none';
+                arrowIcon.classList.add('rotated');
+            }
+        }
+
+        /**
+         * Generuje vstupní pole pro názvy stran a následně i tabulku hlasů s diverzifikovanými daty.
+         * @param {boolean} [forceNewStrengths=false] - Pokud true, znovu určí sílu stran.
+         */
+        window.generatePartyInputsAndVotes = function(forceNewStrengths = false) {
+            const numParties = parseInt(document.getElementById('numParties').value);
+            const partyNamesDiv = document.getElementById('partyNames');
+            partyNamesDiv.innerHTML = ''; // Vyprázdní předchozí vstupy
+
+            for (let i = 0; i < numParties; i++) {
+                const partyDiv = document.createElement('div');
+                partyDiv.className = 'flex items-center gap-2';
+
+                let defaultName = `Strana ${String.fromCharCode(65 + i)}`; // Fallback
+                if (i < lotrPartyNames.length) {
+                    defaultName = lotrPartyNames[i];
+                }
+
+                partyDiv.innerHTML = `
+                    <label for="partyName${i}" class="text-gray-700">Strana ${i + 1}:</label>
+                    <input type="text" id="partyName${i}" value="${defaultName}" class="flex-grow p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 transition duration-200">
+                `;
+                partyNamesDiv.appendChild(partyDiv);
+            }
+
+            // Určí sílu pro každou stranu POUZE pokud je vyžádáno nebo pokud je prázdné (první spuštění)
+            if (forceNewStrengths || partyStrengths.length !== numParties) {
+                partyStrengths = [];
+                for (let p = 0; p < numParties; p++) {
+                    partyStrengths.push(Math.random() < 0.5); // 50% šance být silná strana
+                }
+            }
+
+            // Nyní generuje a vyplňuje tabulku hlasů
+            window.generateVoteInputs(partyStrengths);
+            window.calculateSeats(); // Po vygenerování a vyplnění se rovnou spočítají výsledky
+            window.resetMapAndLegend(); // Resetuje vizualizace po změně vstupů
+        }
+
+
+        /**
+         * Generuje tabulku pro zadávání hlasů podle regionů a stran a rovnou je diverzifikovaně vyplňuje.
+         * @param {boolean[]} currentPartyStrengths - Pole síly stran (true pro silnou, false pro slabou).
+         */
+        window.generateVoteInputs = function(currentPartyStrengths) {
+            const numParties = parseInt(document.getElementById('numParties').value);
+            const numRegions = parseInt(document.getElementById('numRegions').value);
+            const voteInputsDiv = document.getElementById('voteInputs');
+            voteInputsDiv.innerHTML = ''; // Vyprázdní předchozí tabulku
+
+            let tableHTML = '<table class="w-full text-left whitespace-nowrap border-collapse">';
+            tableHTML += '<thead>';
+            tableHTML += '<tr>';
+            tableHTML += '<th class="px-4 py-3 bg-gray-100 border-b border-gray-200 text-gray-600 font-semibold uppercase text-sm rounded-tl-lg">Region</th>';
+            for (let i = 0; i < numParties; i++) {
+                const partyName = document.getElementById(`partyName${i}`) ? document.getElementById(`partyName${i}`).value : `Strana ${String.fromCharCode(65 + i)}`;
+                tableHTML += `<th class="px-4 py-3 bg-gray-100 border-b border-gray-200 text-gray-600 font-semibold uppercase text-sm">${partyName}</th>`;
+            }
+            tableHTML += '</tr>';
+            tableHTML += '</thead>';
+            tableHTML += '<tbody>';
+
+            for (let r = 0; r < numRegions; r++) {
+                tableHTML += `<tr class="${r % 2 === 0 ? 'bg-white' : 'bg-gray-50'}">`;
+                tableHTML += `<td class="px-4 py-3 border-b border-gray-200 text-gray-700 font-medium">Region ${r + 1}</td>`;
+                for (let p = 0; p < numParties; p++) {
+                    // Vypočítáme diverzifikované hlasy přímo zde
+                    let baseVote;
+                    if (currentPartyStrengths[p]) { // Silná strana
+                        baseVote = Math.floor(Math.random() * 5000) + 3000; // 3000-7999
+                    } else { // Slabá strana
+                        baseVote = Math.floor(Math.random() * 2000) + 500; // 500-2499
+                    }
+
+                    // Přidá regionální variabilitu (např. +/- 30%)
+                    const regionalFactor = (Math.random() * 0.6) - 0.3; // Hodnota mezi -0.3 a 0.3
+                    let finalVotes = Math.round(baseVote * (1 + regionalFactor));
+                    finalVotes = Math.max(0, finalVotes); // Zajistí, že hlasy neklesnou pod nulu
+
+                    tableHTML += `<td class="px-4 py-3 border-b border-gray-200"><input type="number" id="votes_R${r}_P${p}" value="${finalVotes}" min="0" class="w-full p-2 border border-gray-300 rounded-md shadow-sm text-sm focus:ring-green-500 focus:border-green-500 transition duration-200"></td>`;
+                }
+                tableHTML += '</tr>';
+            }
+
+            tableHTML += '</tbody>';
+            tableHTML += '</table>';
+            voteInputsDiv.innerHTML = tableHTML;
+        }
+
+        /**
+         * Vyplní náhodné počty hlasů do všech regionů s ohledem na sílu stran a regionální variabilitu.
+         * Tato funkce je nyní volána POUZE z tlačítka "Vyplnit náhodně",
+         * protože automatické vyplnění je integrováno přímo do generateVoteInputs().
+         */
+        window.fillRandomVotes = function() {
+            // Znovu určí sílu pro každou stranu a následně vygeneruje a vyplní tabulku
+            window.generatePartyInputsAndVotes(true);
+        }
+
+
+        /**
+         * Spočítá rozdělení křesel na základě zvoleného volebního systému.
+         */
+        window.calculateSeats = function() {
+            const numParties = parseInt(document.getElementById('numParties').value);
+            const numRegions = parseInt(document.getElementById('numRegions').value);
+            NUM_TOTAL_SEATS = parseInt(document.getElementById('numSeats').value); // Aktualizuje globální proměnnou
+            document.getElementById('displayedTotalSeats').innerText = NUM_TOTAL_SEATS; // Aktualizuje zobrazený text
+
+            const partyNames = [];
+            for (let i = 0; i < numParties; i++) {
+                partyNames.push(document.getElementById(`partyName${i}`).value);
+            }
+            // Uloží aktuální názvy stran do globální proměnné
+            currentCalculatedPartyNames = partyNames;
+
+            const votes = []; // votes[regionIndex][partyIndex]
+            for (let r = 0; r < numRegions; r++) {
+                const regionVotes = [];
+                for (let p = 0; p < numParties; p++) {
+                    const voteInput = document.getElementById(`votes_R${r}_P${p}`);
+                    regionVotes.push(parseInt(voteInput ? voteInput.value : 0) || 0);
+                }
+                votes.push(regionVotes);
+            }
+            // Uloží aktuální hlasy do globální proměnné
+            currentCalculatedAllVotes = votes;
+
+
+            // Vypočítá výsledky pro oba systémy
+            const proportionalCalculationResult = window.calculateProportionalSeats(partyNames, votes);
+            const majoritarianCalculationResult = window.calculateMajoritarianSeats(partyNames, votes);
+
+            // Uloží rozdělení křesel do globální proměnné
+            currentCalculatedSeatDistribution = proportionalCalculationResult; // Proporční výsledky
+            majoritarianRegionWinners = majoritarianCalculationResult.regionWinners; // Uloží vítěze regionů
+            // Uloží křesla většinového systému do samostatné proměnné
+            window.majoritarianSeatDistribution = majoritarianCalculationResult.seatDistribution;
+
+
+            // Zobrazí výsledky a vizualizace
+            window.displayResults(
+                currentCalculatedSeatDistribution, // Proporční rozdělení křesel
+                window.majoritarianSeatDistribution, // Většinové rozdělení křesel
+                majoritarianRegionWinners, // Vítězové regionů pro většinovou mapu
+                partyNames,
+                numRegions,
+                votes // Všechny hlasy pro proporční koláčový graf a většinové tooltipy
+            );
+        }
+
+        /**
+         * Spočítá křesla podle proporčního systému (D'Hondtova metoda) s ohledem na volební kvórum.
+         * @param {string[]} partyNames - Pole názvů stran.
+         * @param {number[][]} votes - Dvourozměrné pole hlasů (region, strana).
+         * @returns {Object} Objekt s rozdělením křesel.
+         */
+        window.calculateProportionalSeats = function(partyNames, votes) {
+            const thresholdPercent = parseFloat(document.getElementById('electionThreshold').value);
+
+            const totalPartyVotes = {};
+            partyNames.forEach(name => totalPartyVotes[name] = 0);
+
+            // Sečte celkové hlasy pro každou stranu napříč všemi regiony
+            votes.forEach(regionVotes => {
+                regionVotes.forEach((count, pIndex) => {
+                    totalPartyVotes[partyNames[pIndex]] += count;
+                });
+            });
+
+            const totalGlobalVotes = Object.values(totalPartyVotes).reduce((sum, current) => sum + current, 0);
+
+            const qualifiedParties = [];
+            const qualifiedPartyVotes = {};
+
+            // Filtruje strany podle volebního kvóra
+            if (totalGlobalVotes > 0) {
+                partyNames.forEach(partyName => {
+                    const partyVoteCount = totalPartyVotes[partyName];
+                    const percentage = (partyVoteCount / totalGlobalVotes) * 100;
+                    if (percentage >= thresholdPercent) {
+                        qualifiedParties.push(partyName);
+                        qualifiedPartyVotes[partyName] = partyVoteCount;
+                    }
+                });
+            }
+
+            const quotients = [];
+            qualifiedParties.forEach(partyName => {
+                for (let i = 1; i <= NUM_TOTAL_SEATS; i++) {
+                    quotients.push({
+                        party: partyName,
+                        value: qualifiedPartyVotes[partyName] / i
+                    });
+                }
+            });
+
+            quotients.sort((a, b) => b.value - a.value);
+
+            const seatDistribution = {};
+            partyNames.forEach(name => seatDistribution[name] = 0); // Initialize all parties to 0 seats
+
+            // Rozdělí NUM_TOTAL_SEATS křesel mezi kvalifikované strany
+            for (let i = 0; i < NUM_TOTAL_SEATS && i < quotients.length; i++) {
+                seatDistribution[quotients[i].party]++;
+            }
+
+            return seatDistribution;
+        }
+
+        /**
+         * Spočítá křesla podle většinového systému.
+         * Předpokládá dynamický počet křesel, každé křeslo je z regionu.
+         * @param {string[]} partyNames - Pole názvů stran.
+         * @param {number[][]} votes - Dvourozměrné pole hlasů (region, strana).
+         * @returns {Object} Objekt s rozdělením křesel a polem vítězů pro každý region.
+         */
+        window.calculateMajoritarianSeats = function(partyNames, votes) {
+            const seatDistribution = {};
+            partyNames.forEach(name => seatDistribution[name] = 0);
+            const regionWinners = Array(votes.length).fill(null); // Uloží index vítězné strany pro každý region
+
+            // Pro většinový systém zvažujeme počet regionů až do NUM_TOTAL_SEATS křesel
+            const regionsToConsider = Math.min(votes.length, NUM_TOTAL_SEATS);
+
+            for (let r = 0; r < regionsToConsider; r++) {
+                const regionVotes = votes[r];
+                if (!regionVotes || regionVotes.length === 0) {
+                    console.warn(`Region ${r + 1} má nulové hlasy nebo žádné hlasy nejsou zadané.`);
+                    continue;
+                }
+
+                let maxVotes = -1;
+                let winningPartyIndex = -1;
+
+                // Najde stranu s nejvíce hlasy v tomto regionu
+                for (let p = 0; p < regionVotes.length; p++) {
+                    if (regionVotes[p] > maxVotes) {
+                        maxVotes = regionVotes[p];
+                        winningPartyIndex = p;
+                    }
+                }
+
+                // Pokud je vítěz, přidělí křeslo a uloží vítěze
+                if (winningPartyIndex !== -1) {
+                    seatDistribution[partyNames[winningPartyIndex]]++;
+                    regionWinners[r] = winningPartyIndex; // Uloží index vítězné strany
+                } else {
+                    console.warn(`V regionu ${r + 1} se nepodařilo určit vítěze (možná žádné hlasy).`);
+                }
+            }
+            return { seatDistribution, regionWinners };
+        }
+
+        /**
+         * Zobrazí výsledky rozdělení křesel a vizualizace pro oba systémy.
+         * @param {Object} proportionalSeatDistribution - Objekt s rozdělením křesel pro proporční systém.
+         * @param {Object} majoritarianSeatDistribution - Objekt s rozdělení křesel pro většinový systém.
+         * @param {number[]} regionWinners - Pole indexů vítězných stran pro každý region (většinový systém).
+         * @param {string[]} partyNames - Pole názvů stran.
+         * @param {number} numRegions - Celkový počet regionů.
+         * @param {number[][]} allVotes - Dvourozměrné pole hlasů (region, strana) pro tooltipy a proporční graf.
+         */
+        window.displayResults = function(proportionalSeatDistribution, majoritarianSeatDistribution, regionWinners, partyNames, numRegions, allVotes) {
+            const proportionalSeatResultsDiv = document.getElementById('proportionalSeatResults');
+            const majoritarianSeatResultsDiv = document.getElementById('majoritarianSeatResults');
+            const suggestStrategiesBtn = document.getElementById('suggestStrategiesBtn');
+            const strategyResultsDiv = document.getElementById('strategyResults');
+            strategyResultsDiv.style.display = 'none'; // Skryje výsledky AI strategií
+            document.getElementById('strategyContent').innerHTML = ''; // Vymaže předchozí strategie
+
+            // Zobrazí výsledky proporčního systému
+            let proportionalHTML = '<ul class="list-disc list-inside space-y-2">';
+            let totalProportionalSeats = 0;
+            partyNames.forEach(partyName => {
+                const seats = proportionalSeatDistribution[partyName] || 0;
+                totalProportionalSeats += seats;
+                proportionalHTML += `<li class="text-lg"><span class="font-bold text-stone-900">${partyName}:</span> ${seats} křesel</li>`;
+            });
+            proportionalHTML += '</ul>';
+            proportionalHTML += `<p class="mt-4 text-xl font-semibold text-stone-800">Celkem přiděleno: ${totalProportionalSeats} / ${NUM_TOTAL_SEATS}</p>`;
+            if (totalProportionalSeats === 0) {
+                proportionalHTML += `<p class="mt-2 text-red-600">Žádná křesla nebyla přidělena.</p>`;
+            }
+            proportionalSeatResultsDiv.innerHTML = proportionalHTML;
+
+            // Zobrazí výsledky většinového systému
+            let majoritarianHTML = '<ul class="list-disc list-inside space-y-2">';
+            let totalMajoritarianSeats = 0;
+            partyNames.forEach(partyName => {
+                const seats = majoritarianSeatDistribution[partyName] || 0;
+                totalMajoritarianSeats += seats;
+                majoritarianHTML += `<li class="text-lg"><span class="font-bold text-stone-900">${partyName}:</span> ${seats} křesel</li>`;
+            });
+            majoritarianHTML += '</ul>';
+            majoritarianHTML += `<p class="mt-4 text-xl font-semibold text-stone-800">Celkem přiděleno: ${totalMajoritarianSeats} / ${NUM_TOTAL_SEATS}</p>`;
+            if (totalMajoritarianSeats === 0) {
+                majoritarianHTML += `<p class="mt-2 text-red-600">Žádná křesla nebyla přidělena.</p>`;
+            }
+            majoritarianSeatResultsDiv.innerHTML = majoritarianHTML;
+
+            // Zobrazí tlačítko strategií, pokud byla přidělena alespoň nějaká křesla v některém systému
+            if (totalProportionalSeats > 0 || totalMajoritarianSeats > 0) {
+                suggestStrategiesBtn.style.display = 'block';
+            } else {
+                suggestStrategiesBtn.style.display = 'none';
+            }
+
+            // Vykreslí vizualizace do příslušných kontejnerů
+            window.renderProportionalPieChart(partyNames, allVotes, partyColors, 'proportionalVizContainer', 'proportionalLegend');
+            window.updateMajoritarianVisualization(majoritarianSeatDistribution, regionWinners, partyNames, numRegions, allVotes);
+        }
+
+        /**
+         * Přepíná režim vizualizace pro většinový systém (mapa vs. koláčový graf).
+         */
+        window.toggleMajoritarianViz = function() {
+            majoritarianVizMode = (majoritarianVizMode === 'map') ? 'pie' : 'map';
+            const toggleBtn = document.getElementById('toggleMajoritarianVizBtn');
+            const vizTitle = document.getElementById('majoritarianVizTitle');
+
+            if (toggleBtn) { // Přidána kontrola existence elementu
+                if (majoritarianVizMode === 'map') {
+                    toggleBtn.innerText = 'Zobrazit křesla jako graf';
+                    if (vizTitle) vizTitle.innerText = 'Regionální vítězové'; // Přidána kontrola existence elementu
+                } else {
+                    toggleBtn.innerText = 'Zobrazit regiony jako mapu';
+                    if (vizTitle) vizTitle.innerText = 'Rozdělení křesel'; // Přidána kontrola existence elementu
+                }
+            }
+            // Znovu vykreslí vizualizaci s novým režimem
+            window.updateMajoritarianVisualization(window.majoritarianSeatDistribution, majoritarianRegionWinners, currentCalculatedPartyNames, parseInt(document.getElementById('numRegions').value), currentCalculatedAllVotes);
+        }
+
+        /**
+         * Aktualizuje vizualizaci většinového systému na základě aktuálního režimu (mapa nebo koláčový graf).
+         * @param {Object} majoritarianSeatDistribution - Rozdělení křesel pro většinový systém.
+         * @param {number[]} regionWinners - Pole indexů vítězných stran pro každý region (většinový systém).
+         * @param {string[]} partyNames - Pole názvů stran.
+         * @param {number} numRegions - Celkový počet regionů.
+         * @param {number[][]} allVotes - Dvourozměrné pole hlasů (region, strana) pro tooltipy.
+         */
+        window.updateMajoritarianVisualization = function(majoritarianSeatDistribution, regionWinners, partyNames, numRegions, allVotes) {
+            const container = document.getElementById('majoritarianVizContainer');
+            const legend = document.getElementById('majoritarianLegend');
+
+            if (majoritarianVizMode === 'map') {
+                window.renderMajoritarianMap(regionWinners, partyColors, partyNames, numRegions, allVotes, container, legend);
+            } else { // 'pie'
+                window.renderMajoritarianPieChart(majoritarianSeatDistribution, partyColors, partyNames, container, legend);
+            }
+        }
+
+        /**
+         * Renderuje vizualizaci mapy regionů s výsledky většinového systému.
+         * @param {number[]} regionWinners - Pole indexů vítězných stran pro každý region.
+         * @param {string[]} partyColors - Pole barev pro jednotlivé strany.
+         * @param {string[]} partyNames - Pole názvů stran.
+         * @param {number} numRegions - Celkový počet regionů zadaných uživatelem.
+         * @param {number[][]} allVotes - Dvourozměrné pole hlasů (region, strana) pro tooltipy.
+         * @param {HTMLElement} container - HTML element pro SVG mapu.
+         * @param {HTMLElement} legend - HTML element pro legendu mapy.
+         */
+        window.renderMajoritarianMap = function(regionWinners, partyColors, partyNames, numRegions, allVotes, container, legend) {
+            container.innerHTML = ''; // Vyčistí předchozí mapu
+            legend.innerHTML = ''; // Vyčistí předchozí legendu
+
+            const regionSize = 60; // Velikost každého čtvercového regionu
+            const gap = 10; // Mezera mezi regiony
+
+            // Pevný počet sloupců pro mapu, aby se zabránilo horizontálnímu rolování
+            const fixedCols = 5; // Maximálně 5 čtverců v řadě
+            const cols = fixedCols;
+            const rows = Math.ceil(NUM_TOTAL_SEATS / cols);
+
+            // Dynamický výpočet šířky a výšky obsahu SVG (pro viewBox)
+            const svgContentWidth = cols * regionSize + (cols - 1) * gap + 2 * gap; // Přidá mezery na obou stranách pro padding
+            const svgContentHeight = rows * regionSize + (rows - 1) * gap + 2 * gap; // Přidá mezery nahoře/dole pro padding
+
+            // Nastavíme šířku a výšku SVG elementu na 100%, aby vyplnil rodičovský kontejner.
+            // viewBox zajistí, že se obsah bude správně škálovat.
+            let svgHTML = `<svg width="100%" height="100%" viewBox="0 0 ${svgContentWidth} ${svgContentHeight}" class="rounded-lg shadow-md bg-white">`;
+
+            // Počáteční x, y pro vycentrování mapy (s ohledem na padding)
+            const startX = gap;
+            const startY = gap;
+
+
+            for (let r = 0; r < NUM_TOTAL_SEATS; r++) {
+                const col = r % cols;
+                const row = Math.floor(r / cols);
+
+                const x = startX + col * (regionSize + gap);
+                const y = startY + row * (regionSize + gap);
+
+                const winningPartyIndex = regionWinners[r];
+                const fillColor = (winningPartyIndex !== null && winningPartyIndex !== undefined) ? partyColors[winningPartyIndex % partyColors.length] : UNCOLORED_REGION_COLOR;
+
+                svgHTML += `<rect id="region-svg-R${r}" x="${x}" y="${y}" width="${regionSize}" height="${regionSize}" rx="8" ry="8" fill="${fillColor}" stroke="#6b7280" stroke-width="1"
+                    onmouseenter="window.showRegionTooltip(event, ${r})"
+                    onmouseleave="window.hideRegionTooltip()"
+                ></rect>`;
+                svgHTML += `<text x="${x + regionSize / 2}" y="${y + regionSize / 2}" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-size="12px" font-weight="bold" pointer-events="none">R${r + 1}</text>`;
+            }
+            svgHTML += '</svg>';
+            container.innerHTML = svgHTML;
+
+            // Generuje legendu pro mapu - filtruje strany, které nemají žádné hlasy
+            let legendHTML = '';
+            // Calculate total votes for each party to filter for legend
+            const totalPartyVotes = {};
+            partyNames.forEach(name => totalPartyVotes[name] = 0);
+            allVotes.forEach(regionVotes => {
+                regionVotes.forEach((count, pIndex) => {
+                    totalPartyVotes[partyNames[pIndex]] += count;
+                });
+            });
+
+            partyNames.forEach((name, index) => {
+                if (totalPartyVotes[name] > 0) { // Only show parties with more than 0 votes
+                    legendHTML += `
+                        <div class="flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full" style="background-color: ${partyColors[index % partyColors.length]};"></span>
+                            <span>${name}</span>
+                        </div>
+                    `;
+                }
+            });
+            legendHTML += `
+                <div class="flex items-center gap-2">
+                    <span class="w-4 h-4 rounded-full" style="background-color: ${UNCOLORED_REGION_COLOR};"></span>
+                    <span>Nepřiděleno/Nezahrnuto</span>
+                </div>
+            `;
+            legend.innerHTML = legendHTML;
+        }
+
+        /**
+         * Renderuje koláčový graf rozdělení křesel pro většinový systém.
+         * @param {Object} majoritarianSeatDistribution - Objekt s rozdělením křesel pro většinový systém.
+         * @param {string[]} partyColors - Pole barev pro jednotlivé strany.
+         * @param {string[]} partyNames - Pole názvů stran.
+         * @param {HTMLElement} container - HTML element pro SVG koláčový graf.
+         * @param {HTMLElement} legend - HTML element pro legendu koláčového grafu.
+         */
+        window.renderMajoritarianPieChart = function(majoritarianSeatDistribution, partyColors, partyNames, container, legend) {
+            container.innerHTML = '';
+            legend.innerHTML = '';
+
+            const totalMajoritarianSeats = Object.values(majoritarianSeatDistribution).reduce((sum, current) => sum + current, 0);
+
+            if (totalMajoritarianSeats === 0) {
+                container.innerHTML = '<p class="text-center text-gray-600">Většinový koláčový graf křesel nelze zobrazit, protože nebyly přiděleny žádné křesla.</p>';
+                return;
+            }
+
+            const svgContentWidth = 600; // Logická šířka pro viewBox
+            const svgContentHeight = 250; // Logická výška pro viewBox
+            const radius = Math.min(svgContentWidth, svgContentHeight) / 2 * 0.9;
+
+            let svgHTML = `<svg width="100%" height="100%" viewBox="0 0 ${svgContentWidth} ${svgContentHeight}" class="rounded-lg shadow-md bg-white">`;
+            svgHTML += `<g transform="translate(${svgContentWidth / 2}, ${svgContentHeight / 2})">`;
+
+            let startAngle = 0;
+            partyNames.forEach((partyName, index) => {
+                const seats = majoritarianSeatDistribution[partyName] || 0;
+                const sliceAngle = (seats / totalMajoritarianSeats) * 2 * Math.PI;
+                const endAngle = startAngle + sliceAngle;
+
+                if (sliceAngle > 0) { // Only draw slices with seats
+                    const x1 = radius * Math.cos(startAngle);
+                    const y1 = radius * Math.sin(startAngle);
+                    const x2 = radius * Math.cos(endAngle);
+                    const y2 = radius * Math.sin(endAngle);
+
+                    const largeArcFlag = sliceAngle > Math.PI ? 1 : 0;
+
+                    const pathData = [
+                        `M 0 0`,
+                        `L ${x1} ${y1}`,
+                        `A ${radius} ${radius} 0 ${largeArcFlag} 1 ${x2} ${y2}`,
+                        `Z`
+                    ].join(' ');
+
+                    svgHTML += `<path d="${pathData}" fill="${partyColors[index % partyColors.length]}" stroke="#fff" stroke-width="1"></path>`;
+
+                    if (sliceAngle > 0.1) {
+                        const midAngle = startAngle + sliceAngle / 2;
+                        const textRadius = radius * 0.7;
+                        const textX = textRadius * Math.cos(midAngle);
+                        const textY = textRadius * Math.sin(midAngle);
+                        const percentage = ((seats / totalMajoritarianSeats) * 100).toFixed(1);
+
+                        svgHTML += `<text x="${textX}" y="${textY}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="12px" font-weight="bold">${percentage}%</text>`;
+                    }
+                }
+                startAngle = endAngle;
+            });
+
+            svgHTML += '</g>';
+            svgHTML += '</svg>';
+            container.innerHTML = svgHTML;
+
+            // Generuje legendu pro pie chart křesel - filtruje strany, které nemají žádná křesla
+            let legendHTML = '';
+            partyNames.forEach((name, index) => {
+                const seats = majoritarianSeatDistribution[name] || 0;
+                if (seats > 0) { // Only show parties with more than 0 seats
+                    const percentage = totalMajoritarianSeats > 0 ? ((seats / totalMajoritarianSeats) * 100).toFixed(1) : '0.0';
+                    legendHTML += `
+                        <div class="flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full" style="background-color: ${partyColors[index % partyColors.length]};"></span>
+                            <span>${name}: ${seats} křesel (${percentage}%)</span>
+                        </div>
+                    `;
+                }
+            });
+            legend.innerHTML = legendHTML;
+        }
+
+
+        /**
+         * Renderuje koláčový graf celostátních hlasů pro proporční systém.
+         * @param {string[]} partyNames - Pole názvů stran.
+         * @param {number[][]} allVotes - Dvourozměrné pole hlasů (region, strana).
+         * @param {string[]} partyColors - Pole barev pro jednotlivé strany.
+         * @param {string} containerId - ID kontejneru pro SVG koláčový graf.
+         * @param {string} legendId - ID kontejneru pro legendu koláčového grafu.
+         */
+        window.renderProportionalPieChart = function(partyNames, allVotes, partyColors, containerId, legendId) {
+            const container = document.getElementById(containerId);
+            const legend = document.getElementById(legendId);
+            container.innerHTML = '';
+            legend.innerHTML = '';
+
+            const totalPartyVotes = {};
+            partyNames.forEach(name => totalPartyVotes[name] = 0);
+
+            allVotes.forEach(regionVotes => {
+                regionVotes.forEach((count, pIndex) => {
+                    totalPartyVotes[partyNames[pIndex]] += count;
+                });
+            });
+
+            const totalGlobalVotes = Object.values(totalPartyVotes).reduce((sum, current) => sum + current, 0);
+
+            if (totalGlobalVotes === 0) {
+                container.innerHTML = '<p class="text-center text-gray-600">Proporční koláčový graf nelze zobrazit, protože nejsou zadány žádné hlasy.</p>';
+                return;
+            }
+
+            const svgContentWidth = 600; // Logická šířka pro viewBox
+            const svgContentHeight = 250; // Logická výška pro viewBox
+            // Zvětšujeme poloměr, aby graf zabíral více místa v SVG
+            const radius = Math.min(svgContentWidth, svgContentHeight) / 2 * 0.9; // Použij 90% dostupného poloměru
+
+            let svgHTML = `<svg width="100%" height="100%" viewBox="0 0 ${svgContentWidth} ${svgContentHeight}" class="rounded-lg shadow-md bg-white">`;
+            svgHTML += `<g transform="translate(${svgContentWidth / 2}, ${svgContentHeight / 2})">`; // Center the pie chart within viewBox
+
+            let startAngle = 0;
+            partyNames.forEach((partyName, index) => {
+                const votes = totalPartyVotes[partyName] || 0;
+                const sliceAngle = (votes / totalGlobalVotes) * 2 * Math.PI;
+                const endAngle = startAngle + sliceAngle; // ensure endAngle is always defined
+
+                if (sliceAngle > 0) { // Only draw slices with votes
+                    const x1 = radius * Math.cos(startAngle);
+                    const y1 = radius * Math.sin(startAngle);
+                    const x2 = radius * Math.cos(endAngle);
+                    const y2 = radius * Math.sin(endAngle);
+
+                    const largeArcFlag = sliceAngle > Math.PI ? 1 : 0;
+
+                    const pathData = [
+                        `M 0 0`, // Start at the center
+                        `L ${x1} ${y1}`, // Draw line to start of arc
+                        `A ${radius} ${radius} 0 ${largeArcFlag} 1 ${x2} ${y2}`, // Draw arc
+                        `Z` // Close path to center
+                    ].join(' ');
+
+                    svgHTML += `<path d="${pathData}" fill="${partyColors[index % partyColors.length]}" stroke="#fff" stroke-width="1"></path>`;
+
+                    // Add text labels if slice is large enough
+                    if (sliceAngle > 0.1) { // Only add label if slice is visible
+                        const midAngle = startAngle + sliceAngle / 2;
+                        const textRadius = radius * 0.7; // Position text inside the slice
+                        const textX = textRadius * Math.cos(midAngle);
+                        const textY = textRadius * Math.sin(midAngle);
+                        const percentage = ((votes / totalGlobalVotes) * 100).toFixed(1);
+
+                        svgHTML += `<text x="${textX}" y="${textY}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="12px" font-weight="bold">${percentage}%</text>`;
+                    }
+                }
+                startAngle = endAngle; // Update startAngle for the next slice
+            });
+
+            svgHTML += '</g>';
+            svgHTML += '</svg>';
+            container.innerHTML = svgHTML;
+
+            // Generuje legendu pro pie chart - filtruje strany, které nemají žádné hlasy
+            let legendHTML = '';
+            partyNames.forEach((name, index) => {
+                const votes = totalPartyVotes[name] || 0;
+                // Get the calculated proportional seats for this party to display in legend
+                const seats = currentCalculatedSeatDistribution[name] || 0;
+
+                if (votes > 0 || seats > 0) { // Only show parties with more than 0 votes or seats
+                    const percentage = totalGlobalVotes > 0 ? ((votes / totalGlobalVotes) * 100).toFixed(1) : '0.0';
+                    legendHTML += `
+                        <div class="flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full" style="background-color: ${partyColors[index % partyColors.length]};"></span>
+                            <span>${name} (${percentage}%)</span>
+                        </div>
+                    `;
+                }
+            });
+            legend.innerHTML = legendHTML;
+        }
+
+        /**
+         * Zobrazí kontextové okénko s koláčovým grafem hlasů pro daný region.
+         * @param {Event} event - Událost myši.
+         * @param {number} regionIndex - Index regionu.
+         */
+        window.showRegionTooltip = function(event, regionIndex) {
+            // Only show tooltip if majoritarianVizMode is 'map'
+            if (majoritarianVizMode !== 'map') {
+                window.hideRegionTooltip();
+                return;
+            }
+
+            window.hideRegionTooltip(); // Skryje jakýkoli existující tooltip
+
+            const partyNames = currentCalculatedPartyNames;
+            const allVotes = currentCalculatedAllVotes;
+
+            const regionVotes = allVotes[regionIndex];
+            if (!regionVotes) return;
+
+            const totalRegionVotes = regionVotes.reduce((sum, current) => sum + current, 0);
+            if (totalRegionVotes === 0) return;
+
+            currentTooltip = document.createElement('div');
+            currentTooltip.className = 'absolute p-3 bg-white border border-gray-300 rounded-lg shadow-xl z-50';
+
+            // Get the bounding rectangle of the hovered SVG rect relative to the viewport
+            const hoveredRect = event.target.getBoundingClientRect();
+
+            // Calculate initial position relative to the document (for position: absolute)
+            // Centered horizontally below the rect
+            let tooltipLeft = hoveredRect.left + window.scrollX + (hoveredRect.width / 2);
+            let tooltipTop = hoveredRect.bottom + window.scrollY + 10; // Initial offset below
+
+            currentTooltip.style.left = `${tooltipLeft}px`;
+            currentTooltip.style.top = `${tooltipTop}px`;
+            currentTooltip.style.transform = 'translateX(-50%)';
+
+            let tooltipContent = `<h3 class="font-semibold text-sm mb-2">Region ${regionIndex + 1} Hlasy:</h3>`;
+
+            const tooltipSvgWidth = 120;
+            const tooltipSvgHeight = 120;
+            const tooltipRadius = Math.min(tooltipSvgWidth, tooltipSvgHeight) / 2 - 5;
+
+            tooltipContent += `<svg width="${tooltipSvgWidth}" height="${tooltipSvgHeight}" viewBox="0 0 ${tooltipSvgWidth} ${tooltipSvgHeight}">`;
+            tooltipContent += `<g transform="translate(${tooltipSvgWidth / 2}, ${tooltipSvgHeight / 2})">`;
+
+            let startAngle = 0;
+            partyNames.forEach((partyName, index) => {
+                const votes = regionVotes[index] || 0;
+                const sliceAngle = (votes / totalRegionVotes) * 2 * Math.PI;
+                const endAngle = startAngle + sliceAngle;
+
+                if (sliceAngle > 0) {
+                    const x1 = tooltipRadius * Math.cos(startAngle);
+                    const y1 = tooltipRadius * Math.sin(startAngle);
+                    const x2 = tooltipRadius * Math.cos(endAngle);
+                    const y2 = tooltipRadius * Math.sin(endAngle);
+
+                    const largeArcFlag = sliceAngle > Math.PI ? 1 : 0;
+
+                    const pathData = [
+                        `M 0 0`,
+                        `L ${x1} ${y1}`,
+                        `A ${tooltipRadius} ${tooltipRadius} 0 ${largeArcFlag} 1 ${x2} ${y2}`,
+                        `Z`
+                    ].join(' ');
+
+                    tooltipContent += `<path d="${pathData}" fill="${partyColors[index % partyColors.length]}" stroke="#fff" stroke-width="0.5"></path>`;
+
+                    if (sliceAngle > 0.3) {
+                        const midAngle = startAngle + sliceAngle / 2;
+                        const textRadius = tooltipRadius * 0.7;
+                        const textX = textRadius * Math.cos(midAngle);
+                        const textY = textRadius * Math.sin(midAngle);
+                        const percentage = ((votes / totalRegionVotes) * 100).toFixed(0);
+
+                        tooltipContent += `<text x="${textX}" y="${textY}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="8px" font-weight="bold">${percentage}%</text>`;
+                    }
+                }
+                startAngle = endAngle;
+            });
+
+            tooltipContent += '</g>';
+            tooltipContent += '</svg>';
+
+            tooltipContent += '<div class="mt-2 text-xs grid grid-cols-2 gap-1">';
+            // Filter legend entries for tooltip based on votes > 0
+            partyNames.forEach((partyName, index) => {
+                const votes = regionVotes[index] || 0;
+                if (votes > 0) {
+                    const percentage = totalRegionVotes > 0 ? ((votes / totalRegionVotes) * 100).toFixed(0) : '0';
+                    tooltipContent += `
+                        <div class="flex items-center gap-1">
+                            <span class="w-3 h-3 rounded-full" style="background-color: ${partyColors[index % partyColors.length]};"></span>
+                            <span class="whitespace-nowrap">${partyName}: ${percentage}%</span>
+                        </div>
+                    `;
+                }
+            });
+            tooltipContent += '</div>';
+
+            currentTooltip.innerHTML = tooltipContent;
+            document.body.appendChild(currentTooltip);
+
+            // Get tooltip's current dimensions after content is rendered
+            const tooltipRect = currentTooltip.getBoundingClientRect();
+
+            // Adjust position if it goes off-screen
+            const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+            const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+
+            let finalLeft = tooltipLeft;
+            let finalTop = tooltipTop;
+            let transformXNeeded = true;
+
+            // Adjust left/right
+            if (tooltipRect.left < 0) {
+                finalLeft = window.scrollX;
+                transformXNeeded = false;
+            } else if (tooltipRect.right > viewportWidth) {
+                finalLeft = window.scrollX + viewportWidth - tooltipRect.width;
+                transformXNeeded = false;
+            }
+
+            // Adjust top (if it goes off bottom and there's space above)
+            if (tooltipRect.bottom > viewportHeight && hoveredRect.top + window.scrollY - tooltipRect.height - 10 > 0) { // Check space above
+                finalTop = hoveredRect.top + window.scrollY - tooltipRect.height - 10; // 10px offset above
+            }
+
+            currentTooltip.style.left = `${finalLeft}px`;
+            currentTooltip.style.top = `${finalTop}px`;
+            currentTooltip.style.transform = transformXNeeded ? 'translateX(-50%)' : 'none';
+        }
+
+        /**
+         * Skryje kontextové okénko.
+         */
+        window.hideRegionTooltip = function() {
+            if (currentTooltip) {
+                currentTooltip.remove();
+                currentTooltip = null;
+            }
+        }
+
+        /**
+         * Vyčistí kontejner s vizualizací a legendou.
+         */
+        window.resetMapAndLegend = function() {
+            document.getElementById('proportionalVizContainer').innerHTML = '<p class="text-center text-gray-600">Koláčový graf pro proporční systém.</p>';
+            document.getElementById('proportionalLegend').innerHTML = '';
+            document.getElementById('majoritarianVizContainer').innerHTML = '<p class="text-center text-gray-600">Mapa pro většinový systém.</p>';
+            document.getElementById('majoritarianLegend').innerHTML = '';
+
+            document.getElementById('proportionalSeatResults').innerHTML = '<p class="text-center text-gray-600">Zde se zobrazí výsledky proporčního systému.</p>';
+            document.getElementById('majoritarianSeatResults').innerHTML = '<p class="text-center text-gray-600">Zde se zobrazí výsledky většinového systému.</p>';
+
+            window.hideRegionTooltip(); // Ensure tooltip is hidden on reset
+
+            // Skryje tlačítko a výsledky AI strategií, pokud není nic spočítáno
+            document.getElementById('suggestStrategiesBtn').style.display = 'none';
+            document.getElementById('strategyResults').style.display = 'none';
+            document.getElementById('strategyContent').innerHTML = '';
+
+            // Resetuje tlačítko a název vizualizace většinového systému na výchozí
+            const toggleBtn = document.getElementById('toggleMajoritarianVizBtn');
+            const vizTitle = document.getElementById('majoritarianVizTitle');
+            if (toggleBtn) { // Check if element exists before accessing properties
+                toggleBtn.innerText = 'Zobrazit křesla jako graf';
+            }
+            if (vizTitle) { // Check if element exists before accessing properties
+                vizTitle.innerText = 'Regionální vítězové';
+            }
+            majoritarianVizMode = 'map'; // Reset mode to default
+        }
+
+        /**
+         * Funkce pro vygenerování volebních strategií pomocí Gemini API.
+         */
+        window.suggestCampaignStrategies = async function() {
+            const strategyResultsDiv = document.getElementById('strategyResults');
+            const strategyContentDiv = document.getElementById('strategyContent');
+            const strategyLoadingDiv = document.getElementById('strategyLoading');
+
+            strategyResultsDiv.style.display = 'block';
+            strategyContentDiv.innerHTML = ''; // Vymaže předchozí strategie
+            strategyLoadingDiv.style.display = 'block'; // Zobrazí loading indikátor
+
+            const partyNames = currentCalculatedPartyNames;
+            const allVotes = currentCalculatedAllVotes;
+            const proportionalSeatDistribution = currentCalculatedSeatDistribution; // Používáme již existující globální proměnnou
+            const majoritarianSeatDistribution = window.majoritarianSeatDistribution; // Používáme nově uloženou globální proměnnou
+
+            let prompt = "Jsou dány výsledky simulace voleb pro dva systémy. Celkové rozdělení křesel pro proporční systém je:\n";
+            for (const partyName in proportionalSeatDistribution) {
+                prompt += `- ${partyName}: ${proportionalSeatDistribution[partyName]} křesel (proporční)\n`;
+            }
+            prompt += "\nCelkové rozdělení křesel pro většinový systém je:\n";
+            for (const partyName in majoritarianSeatDistribution) {
+                prompt += `- ${partyName}: ${majoritarianSeatDistribution[partyName]} křesel (většinový)\n`;
+            }
+
+            prompt += "\nZde jsou hlasy v jednotlivých regionech:\n";
+            allVotes.forEach((regionVotes, rIndex) => {
+                prompt += `Region ${rIndex + 1}: `;
+                regionVotes.forEach((votes, pIndex) => {
+                    prompt += `${partyNames[pIndex]}: ${votes} `;
+                });
+                prompt += "\n";
+            });
+
+            prompt += "\nNa základě těchto dat a znalosti obou volebních systémů navrhněte krátké a stručné volební strategie pro každou stranu, které by jim pomohly zlepšit jejich výsledky v budoucích volbách. Zmiňte, zda by strategie měla být cílená na konkrétní regiony nebo celostátní, a proč. Formátujte výstup jako odrážkový seznam pro každou stranu.";
+
+            let chatHistory = [];
+            chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+            const payload = { contents: chatHistory };
+            const apiKey = ""; // Canvas runtime automaticky poskytne API klíč
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+
+                if (result.candidates && result.candidates.length > 0 &&
+                    result.candidates[0].content && result.candidates[0].content.parts &&
+                    result.candidates[0].content.parts.length > 0) {
+                    const text = result.candidates[0].content.parts[0].text;
+                    strategyContentDiv.innerHTML = text.replace(/\n/g, '<br>'); // Zobrazí text s převedenými zalomeními řádků
+                } else {
+                    strategyContentDiv.innerHTML = '<p class="text-red-500">Nepodařilo se vygenerovat strategie. Zkuste to prosím znovu.</p>';
+                    console.error('Unexpected API response structure:', result);
+                }
+            } catch (error) {
+                strategyContentDiv.innerHTML = `<p class="text-red-500">Chyba při komunikaci s Gemini API: ${error.message}.</p>`;
+                console.error('Error calling Gemini API:', error);
+            } finally {
+                strategyLoadingDiv.style.display = 'none'; // Skryje loading indikátor
+            }
+        }
+    </script>
+</body>
+</html>
